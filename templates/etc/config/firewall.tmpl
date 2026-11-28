@@ -35,7 +35,7 @@ config zone
 	list network 'vpn'
 
 {{- range $key, $vlan := $config.vlans }}
-{{- if $vlan.wan }}
+{{- if $vlan.internet_access }}
 config forwarding
 	option src 'vlan{{ $vlan.id }}'
 	option dest 'wan'
@@ -46,41 +46,36 @@ config forwarding
 	option src 'vpn'
 	option dest 'wan'
 
-{{- range $rule := $fw.router_access }}
+{{- range $rule := $fw.router }}
 {{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
 {{- end }}
-{{- range $rule := $fw.management_flows }}
+{{- range $rule := $fw.management }}
 {{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
 {{- end }}
-{{- range $rule := $fw.data_flows }}
+{{- range $rule := $fw.inter_vlan }}
 {{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
 {{- end }}
-{{- range $rule := $fw.wan_rules }}
+{{- range $rule := $fw.wan }}
 {{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
 {{- end }}
 {{- range $key, $vlan := $config.vlans }}
-{{ template "rule" (dict "rule" (dict "src" $key "proto" "tcp" "port" "53") "vlans" $config.vlans) }}
-{{ template "rule" (dict "rule" (dict "src" $key "proto" "udp" "port" "53") "vlans" $config.vlans) }}
+{{ template "rule" (dict "rule" (dict "proto" "tcp" "dest_port" "53") "src" $key "vlans" $config.vlans) }}
+{{ template "rule" (dict "rule" (dict "proto" "udp" "dest_port" "53") "src" $key "vlans" $config.vlans) }}
 {{- if $vlan.dhcp }}
-{{ template "rule" (dict "rule" (dict "src" $key "proto" "udp" "src_port" "68" "port" "67") "vlans" $config.vlans) }}
+{{ template "rule" (dict "rule" (dict "proto" "udp" "src_port" "68" "dest_port" "67") "src" $key "vlans" $config.vlans) }}
 {{- end }}
 {{- end }}
 {{- define "rules" }}
 {{- $rule := .rule -}}
 {{- $vlans := .vlans -}}
-{{- if index $rule "srcs" }}
-{{- range $src := index $rule "srcs" }}
+{{- range $src := $rule.src }}
 {{ template "rule" (dict "rule" $rule "vlans" $vlans "src" $src) }}
-{{- end }}
-{{- else }}
-{{ template "rule" (dict "rule" $rule "vlans" $vlans) }}
 {{- end }}
 {{- end }}
 {{- define "rule" }}
 {{- $rule := .rule -}}
 {{- $vlans := .vlans -}}
-{{- $srcName := index . "src" -}}
-{{- if not $srcName }}{{ $srcName = index $rule "src" }}{{ end -}}
+{{- $srcName := .src -}}
 {{- $src := $srcName -}}
 {{- with index $vlans $srcName }}{{ $src = printf "vlan%d" .id }}{{ end -}}
 {{- $destName := index $rule "dest" -}}
@@ -90,7 +85,7 @@ config forwarding
 {{- with index $vlans $destName }}{{ $dest = printf "vlan%d" .id }}{{ end -}}
 {{- end }}
 config rule
-	option name 'Allow-{{ $src }}-to-{{ $dest }}-{{ index $rule "proto" }}-{{ if index $rule "port" }}{{ index $rule "port" }}{{ else }}icmp{{ end }}'
+	option name 'Allow-{{ $src }}-to-{{ $dest }}-{{ index $rule "proto" }}-{{ if index $rule "dest_port" }}{{ index $rule "dest_port" }}{{ else }}icmp{{ end }}'
 	option src '{{ $src }}'
 {{- if $destName }}
 	option dest '{{ $dest }}'
@@ -105,8 +100,8 @@ config rule
 {{- if index $rule "src_port" }}
 	option src_port '{{ index $rule "src_port" }}'
 {{- end }}
-{{- if index $rule "port" }}
-	option dest_port '{{ index $rule "port" }}'
+{{- if index $rule "dest_port" }}
+	option dest_port '{{ index $rule "dest_port" }}'
 {{- end }}
 {{- range $icmpType := index $rule "icmp_types" }}
 	list icmp_type '{{ $icmpType }}'

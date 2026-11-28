@@ -12,10 +12,10 @@ config dnsmasq '{{ $config.dhcp.dnsmasq.name }}'
 {{- if $vlan.dhcp }}
 config dhcp 'vlan{{ $vlan.id }}'
 	option interface 'vlan{{ $vlan.id }}'
-	option start '{{ $config.dhcp.pools.start }}'
-	option limit '{{ $config.dhcp.pools.limit }}'
-	option leasetime '{{ $config.dhcp.pools.leasetime }}'
-	option dhcpv4 '{{ $config.dhcp.pools.dhcpv4 }}'
+	option start '{{ $config.dhcp.pool.start }}'
+	option limit '{{ $config.dhcp.pool.limit }}'
+	option leasetime '{{ $config.dhcp.pool.leasetime }}'
+	option dhcpv4 '{{ $config.dhcp.pool.dhcpv4 }}'
 	list dhcp_option '6,{{ $vlan.gateway }}'
 
 {{- end }}
