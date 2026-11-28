@@ -4,17 +4,17 @@ set -euo pipefail
 config_value() {
   gomplate \
     --datasource config=config/router.yaml \
-    --in "{{ (ds \"config\").build.$1 }}"
+    --in "{{ (ds \"config\").$1 }}"
 }
 
-openwrt_version="$(config_value openwrt_version)"
-target="$(config_value target)"
-subtarget="$(config_value subtarget)"
-profile="$(config_value profile)"
+openwrt_version="$(config_value build.openwrt_version)"
+target="$(config_value build.target)"
+subtarget="$(config_value build.subtarget)"
+profile="$(config_value build.profile)"
 
-router_host="$(config_value router.host)"
-router_user="$(config_value router.user)"
-router_port="$(config_value router.port)"
+router_host="$(config_value deploy.host)"
+router_user="$(config_value deploy.user)"
+router_port="$(config_value deploy.port)"
 
 artifact_name="openwrt-$openwrt_version-$target-$subtarget-$profile-squashfs-sysupgrade.bin"
 artifact_path="${ARTIFACTS_DIR:?}/$artifact_name"

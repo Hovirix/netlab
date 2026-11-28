@@ -25,8 +25,11 @@ config device
 config bridge-vlan
 	option device '{{ $config.switch.bridge }}'
 	option vlan '{{ $vlan.id }}'
-{{- range $port := index $config.switch.vlans $key }}
-	list ports '{{ $port }}'
+{{- range $port := index $vlan.ports "tagged" }}
+	list ports '{{ $port }}:t'
+{{- end }}
+{{- range $port := index $vlan.ports "untagged" }}
+	list ports '{{ $port }}:u*'
 {{- end }}
 
 {{- end }}
@@ -34,7 +37,7 @@ config bridge-vlan
 config interface 'vlan{{ $vlan.id }}'
 	option proto 'static'
 	option device '{{ $config.switch.bridge }}.{{ $vlan.id }}'
-	list ipaddr '{{ $vlan.cidr }}'
+	list ipaddr '{{ $vlan.address }}'
 
 {{- end }}
 config device

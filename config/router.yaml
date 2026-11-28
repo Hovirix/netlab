@@ -1,3 +1,4 @@
+# Firmware and deployment
 build:
   openwrt_version: 25.12.6
   target: mediatek
@@ -17,66 +18,65 @@ build:
     - prometheus-node-exporter-ucode-wireguard
     - wireguard-tools
 
-  router:
-    host: 10.10.0.1
-    user: root
-    port: 22
+deploy:
+  host: 10.10.0.1
+  user: root
+  port: 22
 
-dns:
-  rewrites:
-    - domain: pve.home.hovirix.dev
-      answer: 10.20.0.11
-    - domain: "*.hovirix.dev"
-      answer: 10.30.0.100
-    - domain: swarm-01.home.hovirix.dev
-      answer: 10.30.0.101
-    - domain: swarm-02.home.hovirix.dev
-      answer: 10.30.0.102
-    - domain: swarm-03.home.hovirix.dev
-      answer: 10.30.0.103
-
+# Network topology
 vlans:
   management:
     id: 10
     gateway: 10.10.0.1
-    cidr: 10.10.0.1/24
+    address: 10.10.0.1/24
+    ports:
+      untagged: [lan2, lan3, lan4, lan5] # Also sets the default VLAN (PVID).
     dhcp: true
-    wan: true
+    internet_access: true
 
   proxmox:
     id: 20
     gateway: 10.20.0.1
-    cidr: 10.20.0.1/24
+    address: 10.20.0.1/24
+    ports:
+      tagged: [lan1]
     dhcp: false
-    wan: true
+    internet_access: true
 
   homelab:
     id: 30
     gateway: 10.30.0.1
-    cidr: 10.30.0.1/24
+    address: 10.30.0.1/24
+    ports:
+      tagged: [lan1]
     dhcp: true
-    wan: true
+    internet_access: true
 
   kubelab:
     id: 40
     gateway: 10.40.0.1
-    cidr: 10.40.0.1/24
+    address: 10.40.0.1/24
+    ports:
+      tagged: [lan1]
     dhcp: true
-    wan: true
+    internet_access: true
 
   cyberlab:
     id: 50
     gateway: 10.50.0.1
-    cidr: 10.50.0.1/24
+    address: 10.50.0.1/24
+    ports:
+      tagged: [lan1]
     dhcp: true
-    wan: false
+    internet_access: false
 
   clients:
     id: 60
     gateway: 10.60.0.1
-    cidr: 10.60.0.1/24
+    address: 10.60.0.1/24
+    ports: {}
     dhcp: true
-    wan: true
+    internet_access: true
 
 switch:
   bridge: br-lan
@@ -87,27 +87,6 @@ switch:
     - lan3
     - lan4
     - lan5
-
-  vlans:
-    management:
-      - lan2:u*
-      - lan3:u*
-      - lan4:u*
-      - lan5:u*
-
-    proxmox:
-      - lan1:t
-
-    homelab:
-      - lan1:t
-
-    kubelab:
-      - lan1:t
-
-    cyberlab:
-      - lan1:t
-
-    clients: []
 
 network:
   wan:
@@ -125,12 +104,13 @@ network:
     listen_port: 51820
     address: 10.255.0.1/24
 
+# DHCP and DNS
 dhcp:
   dnsmasq:
     name: main
     port: 0
 
-  pools:
+  pool:
     start: 100
     limit: 150
     leasetime: 12h
@@ -138,174 +118,187 @@ dhcp:
 
   static_leases: []
 
-observability:
-  metrics_port: 9101
-  log_host: 10.30.0.100
-  log_port: 1514
+dns:
+  rewrites:
+    - domain: pve.home.hovirix.dev
+      answer: 10.20.0.11
+    - domain: "*.hovirix.dev"
+      answer: 10.30.0.100
+    - domain: swarm-01.home.hovirix.dev
+      answer: 10.30.0.101
+    - domain: swarm-02.home.hovirix.dev
+      answer: 10.30.0.102
+    - domain: swarm-03.home.hovirix.dev
+      answer: 10.30.0.103
 
+# Firewall policy
 firewall:
   defaults:
     input: REJECT
     output: ACCEPT
     forward: REJECT
 
-  router_access:
-    - src: homelab
+  router:
+    - src: [homelab]
       src_ip: 10.30.0.101
       dest_ip: 10.30.0.1
       proto: tcp
-      port: 9101
+      dest_port: 9101
       reason: OpenWrt metrics from swarm-01
 
-    - src: homelab
+    - src: [homelab]
       src_ip: 10.30.0.102
       dest_ip: 10.30.0.1
       proto: tcp
-      port: 9101
+      dest_port: 9101
       reason: OpenWrt metrics from swarm-02
 
-    - src: homelab
+    - src: [homelab]
       src_ip: 10.30.0.103
       dest_ip: 10.30.0.1
       proto: tcp
-      port: 9101
+      dest_port: 9101
       reason: OpenWrt metrics from swarm-03
 
-    - src: wan
+    - src: [wan]
       proto: udp
-      port: 51820
+      dest_port: 51820
       reason: WireGuard listener
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       proto: tcp
-      port: 443
+      dest_port: 443
       reason: Router HTTPS for local and remote administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       proto: tcp
-      port: 3000
+      dest_port: 3000
       reason: AdGuardHome UI for local and remote administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       proto: tcp
-      port: 22
+      dest_port: 22
       reason: Router SSH for local and remote administration
 
-    - src: vpn
+    - src: [vpn]
       proto: tcp
-      port: 53
+      dest_port: 53
       reason: Remote DNS TCP
 
-    - src: vpn
+    - src: [vpn]
       proto: udp
-      port: 53
+      dest_port: 53
       reason: Remote DNS UDP
 
-  management_flows:
-    - srcs:
-        - management
-        - vpn
+  management:
+    - src: [management, vpn]
       dest: proxmox
       proto: tcp
-      port: 8006
+      dest_port: 8006
       reason: Proxmox HTTPS administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: proxmox
       proto: tcp
-      port: 22
+      dest_port: 22
       reason: Proxmox SSH administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: kubelab
       proto: tcp
-      port: 50000
+      dest_port: 50000
       reason: Talos API administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: kubelab
       proto: tcp
-      port: 6443
+      dest_port: 6443
       reason: Kubernetes API administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: kubelab
       proto: tcp
-      port: 80
+      dest_port: 80
       reason: Kubernetes ingress HTTP administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: kubelab
       proto: tcp
-      port: 443
+      dest_port: 443
       reason: Kubernetes ingress HTTPS administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: kubelab
       proto: tcp
-      port: 22
+      dest_port: 22
       reason: Kubernetes node SSH administration
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: homelab
       proto: tcp
-      port: 80
+      dest_port: 80
       reason: Homelab HTTP access
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management, vpn]
       dest: homelab
       proto: tcp
-      port: 443
+      dest_port: 443
       reason: Homelab HTTPS access
 
-    - srcs:
-        - management
-        - vpn
+    - src: [management]
+      dest: proxmox
+      proto: tcp
+      dest_port: 8443
+      reason: Proxmox HTTPS administration
+
+    - src: [management, vpn]
       dest: homelab
       proto: tcp
-      port: 22
+      dest_port: 22
       reason: Docker Swarm node SSH administration
 
-  data_flows:
-    - src: proxmox
+  inter_vlan:
+    - src: [homelab]
+      src_ip: 10.30.0.101
+      dest: proxmox
+      dest_ip: 10.20.0.11
+      proto: tcp
+      dest_port: 8443
+      reason: Swarm-01 Alloy access to Incus
+
+    - src: [homelab]
+      src_ip: 10.30.0.102
+      dest: proxmox
+      dest_ip: 10.20.0.11
+      proto: tcp
+      dest_port: 8443
+      reason: Swarm-02 Alloy access to Incus
+
+    - src: [homelab]
+      src_ip: 10.30.0.103
+      dest: proxmox
+      dest_ip: 10.20.0.11
+      proto: tcp
+      dest_port: 8443
+      reason: Swarm-03 Alloy access to Incus
+
+    - src: [proxmox]
       src_ip: 10.20.0.11
       dest: homelab
       dest_ip: 10.30.0.100
       proto: tcp
-      port: 443
+      dest_port: 443
       reason: PVE access to internal Traefik HTTPS
 
-  wan_rules:
-    - src: wan
+  wan:
+    - src: [wan]
       proto: udp
       src_port: 547
-      port: 546
+      dest_port: 546
       family: ipv6
       reason: DHCPv6 client replies
 
-    - src: wan
+    - src: [wan]
       proto: icmp
       family: ipv6
       limit: 1000/sec
@@ -323,7 +316,7 @@ firewall:
         - neighbour-advertisement
       reason: Required IPv6 control traffic to router
 
-    - src: wan
+    - src: [wan]
       dest: "*"
       proto: icmp
       family: ipv6
@@ -338,6 +331,7 @@ firewall:
         - unknown-header-type
       reason: Required forwarded IPv6 ICMP
 
+# Wi-Fi and router services
 wireless:
   radios:
     - name: radio0
@@ -364,6 +358,13 @@ wireless:
       secret_key: 5g
       network: management
       isolate: false
+
+observability:
+  metrics:
+    port: 9101
+  logging:
+    host: 10.30.0.100
+    port: 1514
 
 dropbear:
   name: main
