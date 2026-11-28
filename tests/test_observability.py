@@ -38,6 +38,14 @@ class ObservabilityTest(unittest.TestCase):
                 ],
                 check=True,
             )
+            subprocess.run(
+                [
+                    "ucode",
+                    str(ROOT / "tests/fixtures/filesystem.uc"),
+                    str(overlay / "usr/share/ucode/node-exporter/lib/filesystem.uc"),
+                ],
+                check=True,
+            )
 
             # Exercise the first-boot edit against the upstream jail mount anchor.
             init = directory / "exporter"
@@ -45,14 +53,27 @@ class ObservabilityTest(unittest.TestCase):
                 'start_service() {\n\tprocd_add_jail_mount "/etc/config"\n}\n'
             )
             script = (overlay / "etc/uci-defaults/98-observability").read_text()
-            setup = script.split("# Merge logging settings", 1)[0].replace(
-                "exporter=/etc/init.d/prometheus-node-exporter-ucode",
-                f"exporter={json.dumps(str(init))}",
+            setup = (
+                script.split("# Merge logging settings", 1)[0]
+                .replace(
+                    "exporter=/etc/init.d/prometheus-node-exporter-ucode",
+                    f"exporter={json.dumps(str(init))}",
+                )
+                .replace(
+                    "mkdir -p /overlay/.node-exporter",
+                    f"mkdir -p {json.dumps(str(directory / 'storage-probe'))}",
+                )
             )
             for _ in range(2):
                 subprocess.run(["sh", "-e"], input=setup, text=True, check=True)
             self.assertEqual(
                 init.read_text().count("procd_add_jail_mount /tmp/dhcp.leases"), 1
+            )
+            self.assertEqual(
+                init.read_text().count(
+                    "procd_add_jail_mount /overlay/.node-exporter /proc/1/mounts"
+                ),
+                1,
             )
             subprocess.run(["sh", "-n", str(init)], check=True)
             init.write_text("# incompatible upstream init\n")

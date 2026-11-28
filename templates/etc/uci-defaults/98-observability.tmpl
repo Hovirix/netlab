@@ -11,6 +11,14 @@ if ! grep -Fq 'procd_add_jail_mount /tmp/dhcp.leases' "$exporter"; then
 	procd_add_jail_mount /tmp/dhcp.leases' "$exporter"
 fi
 
+# Expose only an empty directory on writable storage and the host mount table.
+mkdir -p /overlay/.node-exporter
+if ! grep -Fq 'procd_add_jail_mount /overlay/.node-exporter /proc/1/mounts' "$exporter"; then
+	grep -Fq 'procd_add_jail_mount "/etc/config"' "$exporter"
+	sed -i '/procd_add_jail_mount "\/etc\/config"/a\
+	procd_add_jail_mount /overlay/.node-exporter /proc/1/mounts' "$exporter"
+fi
+
 # Merge logging settings without replacing board defaults or NTP configuration.
 uci batch <<'EOF'
 set system.@system[0].log_remote='1'
