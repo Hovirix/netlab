@@ -34,7 +34,7 @@ vlans:
     dhcp: true
     internet_access: true
 
-  proxmox:
+  incus:
     id: 20
     gateway: 10.20.0.1
     address: 10.20.0.1/24
@@ -120,7 +120,7 @@ dhcp:
 
 dns:
   rewrites:
-    - domain: pve.home.hovirix.dev
+    - domain: incus.home.hovirix.dev
       answer: 10.20.0.11
     - domain: "*.hovirix.dev"
       answer: 10.30.0.100
@@ -192,16 +192,11 @@ firewall:
 
   management:
     - src: [management, vpn]
-      dest: proxmox
+      dest: incus
+      dest_ip: 10.20.0.11
       proto: tcp
-      dest_port: 8006
-      reason: Proxmox HTTPS administration
-
-    - src: [management, vpn]
-      dest: proxmox
-      proto: tcp
-      dest_port: 22
-      reason: Proxmox SSH administration
+      dest_port: 8443
+      reason: Incus API and UI administration
 
     - src: [management, vpn]
       dest: kubelab
@@ -245,12 +240,6 @@ firewall:
       dest_port: 443
       reason: Homelab HTTPS access
 
-    - src: [management]
-      dest: proxmox
-      proto: tcp
-      dest_port: 8443
-      reason: Proxmox HTTPS administration
-
     - src: [management, vpn]
       dest: homelab
       proto: tcp
@@ -260,7 +249,7 @@ firewall:
   inter_vlan:
     - src: [homelab]
       src_ip: 10.30.0.101
-      dest: proxmox
+      dest: incus
       dest_ip: 10.20.0.11
       proto: tcp
       dest_port: 8443
@@ -268,7 +257,7 @@ firewall:
 
     - src: [homelab]
       src_ip: 10.30.0.102
-      dest: proxmox
+      dest: incus
       dest_ip: 10.20.0.11
       proto: tcp
       dest_port: 8443
@@ -276,19 +265,19 @@ firewall:
 
     - src: [homelab]
       src_ip: 10.30.0.103
-      dest: proxmox
+      dest: incus
       dest_ip: 10.20.0.11
       proto: tcp
       dest_port: 8443
       reason: Swarm-03 Alloy access to Incus
 
-    - src: [proxmox]
+    - src: [incus]
       src_ip: 10.20.0.11
       dest: homelab
       dest_ip: 10.30.0.100
       proto: tcp
       dest_port: 443
-      reason: PVE access to internal Traefik HTTPS
+      reason: Incus-hosted backup access to Loki through internal Traefik HTTPS
 
   wan:
     - src: [wan]
