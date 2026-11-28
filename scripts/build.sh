@@ -61,7 +61,8 @@ verify_overlay() {
     etc/adguardhome/adguardhome.yaml \
     etc/uci-defaults/98-observability \
     etc/uci-defaults/99-service \
-    usr/share/ucode/node-exporter/lib/router.uc; do
+    usr/share/ucode/node-exporter/lib/router.uc \
+    usr/share/ucode/node-exporter/lib/filesystem.uc; do
 
     if ! grep -Fxq "squashfs-root/$file" "$BUILD_DIR/.rootfs-list"; then
       printf 'Error: sysupgrade image is missing overlay file: %s\n' "$file" >&2

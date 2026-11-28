@@ -113,6 +113,14 @@ CI builds the image with `tests/fixtures/secrets.yaml` instead of SOPS secrets. 
 
 Rendering, validation, firmware generation, deployment, and recovery are automated to keep changes and incident recovery fast and repeatable. AI agent context and domain-specific skills provide queryable knowledge to inspect network policy, diagnose incidents, and guide the appropriate recovery workflow.
 
+### Router filesystem metrics
+
+The existing ucode exporter exposes `node_filesystem_size_bytes`, `node_filesystem_avail_bytes`, and `node_filesystem_readonly` for `/overlay` only. On the GL-MT6000 this is the writable F2FS filesystem on `/dev/loop0`; `/` is a duplicate overlay view, `/rom` is firmware, and `/tmp` and `/dev` are RAM.
+
+The collector uses native `statvfs()` through an empty, read-only jail-mounted directory. Read-only status comes from the host mount table, not the jail's bind-mount flags. Missing storage or failed statistics make `node_scrape_collector_success{collector="filesystem"}` zero instead of reporting fabricated values.
+
+After an approved deployment, compare size and available bytes against `df -k /overlay` (multiply its 1K-block values by 1024), and read-only status against `/proc/mounts`. Scrape the existing endpoint from an authorized monitoring host; no additional port or firewall rule is needed.
+
 ## Security
 
 - Router input and inter-network forwarding follow a default-deny model.
