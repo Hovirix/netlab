@@ -24,6 +24,7 @@ archive_path="$downloads_dir/$archive"
 
 artifact_name="openwrt-$openwrt_version-$target-$subtarget-$profile-squashfs-sysupgrade.bin"
 artifact_path="$imagebuilder_dir/bin/targets/$target/$subtarget/$artifact_name"
+manifest_path="${artifact_path%-squashfs-sysupgrade.bin}.manifest"
 
 trap 'rm -f "$archive_path.tmp" "$BUILD_DIR/.rootfs" "$BUILD_DIR/.rootfs-list"' EXIT
 
@@ -112,6 +113,12 @@ if [ ! -f "$artifact_path" ]; then
   exit 1
 fi
 
+if [ ! -s "$manifest_path" ]; then
+  printf 'Error: build did not produce a nonempty package manifest: %s\n' \
+    "$manifest_path" >&2
+  exit 1
+fi
+
 if ! tar \
   -xOf "$artifact_path" \
   "sysupgrade-$profile/root" \
@@ -141,6 +148,8 @@ install \
   -m 600 \
   "$artifact_path" \
   "$artifacts_dir/$artifact_name"
+
+install -m 600 "$manifest_path" "$artifacts_dir/${artifact_name%.bin}.manifest"
 
 printf 'Build complete. Artifact: %s/%s\n' \
   "$artifacts_dir" "$artifact_name"
