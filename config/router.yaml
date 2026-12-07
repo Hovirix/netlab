@@ -30,7 +30,7 @@ vlans:
     gateway: 10.10.0.1
     address: 10.10.0.1/24
     ports:
-      untagged: [lan2, lan3, lan4, lan5] # Also sets the default VLAN (PVID).
+      untagged: [lan2]
     dhcp: true
     internet_access: true
 
@@ -43,38 +43,12 @@ vlans:
     dhcp: false
     internet_access: true
 
-  homelab:
-    id: 30
-    gateway: 10.30.0.1
-    address: 10.30.0.1/24
-    ports:
-      tagged: [lan1]
-    dhcp: true
-    internet_access: true
-
-  kubelab:
-    id: 40
-    gateway: 10.40.0.1
-    address: 10.40.0.1/24
-    ports:
-      tagged: [lan1]
-    dhcp: true
-    internet_access: true
-
-  cyberlab:
-    id: 50
-    gateway: 10.50.0.1
-    address: 10.50.0.1/24
-    ports:
-      tagged: [lan1]
-    dhcp: true
-    internet_access: false
-
   clients:
     id: 60
     gateway: 10.60.0.1
     address: 10.60.0.1/24
-    ports: {}
+    ports:
+      untagged: [lan3, lan4, lan5]
     dhcp: true
     internet_access: true
 
@@ -123,13 +97,7 @@ dns:
     - domain: incus.home.hovirix.dev
       answer: 10.20.0.11
     - domain: "*.hovirix.dev"
-      answer: 10.30.0.100
-    - domain: swarm-01.home.hovirix.dev
-      answer: 10.30.0.101
-    - domain: swarm-02.home.hovirix.dev
-      answer: 10.30.0.102
-    - domain: swarm-03.home.hovirix.dev
-      answer: 10.30.0.103
+      answer: 10.20.0.11
 
 # Firewall policy
 firewall:
@@ -139,26 +107,12 @@ firewall:
     forward: REJECT
 
   router:
-    - src: [homelab]
-      src_ip: 10.30.0.101
-      dest_ip: 10.30.0.1
+    - src: [incus]
+      src_ip: 10.20.0.11
+      dest_ip: 10.20.0.1
       proto: tcp
       dest_port: 9101
-      reason: OpenWrt metrics from swarm-01
-
-    - src: [homelab]
-      src_ip: 10.30.0.102
-      dest_ip: 10.30.0.1
-      proto: tcp
-      dest_port: 9101
-      reason: OpenWrt metrics from swarm-02
-
-    - src: [homelab]
-      src_ip: 10.30.0.103
-      dest_ip: 10.30.0.1
-      proto: tcp
-      dest_port: 9101
-      reason: OpenWrt metrics from swarm-03
+      reason: OpenWrt metrics from native Alloy via Incus NAT
 
     - src: [wan]
       proto: udp
@@ -198,86 +152,13 @@ firewall:
       dest_port: 8443
       reason: Incus API and UI administration
 
-    - src: [management, vpn]
-      dest: kubelab
-      proto: tcp
-      dest_port: 50000
-      reason: Talos API administration
-
-    - src: [management, vpn]
-      dest: kubelab
-      proto: tcp
-      dest_port: 6443
-      reason: Kubernetes API administration
-
-    - src: [management, vpn]
-      dest: kubelab
-      proto: tcp
-      dest_port: 80
-      reason: Kubernetes ingress HTTP administration
-
-    - src: [management, vpn]
-      dest: kubelab
-      proto: tcp
-      dest_port: 443
-      reason: Kubernetes ingress HTTPS administration
-
-    - src: [management, vpn]
-      dest: kubelab
-      proto: tcp
-      dest_port: 22
-      reason: Kubernetes node SSH administration
-
-    - src: [management, vpn]
-      dest: homelab
-      proto: tcp
-      dest_port: 80
-      reason: Homelab HTTP access
-
-    - src: [management, vpn]
-      dest: homelab
-      proto: tcp
-      dest_port: 443
-      reason: Homelab HTTPS access
-
-    - src: [management, vpn]
-      dest: homelab
-      proto: tcp
-      dest_port: 22
-      reason: Docker Swarm node SSH administration
-
   inter_vlan:
-    - src: [homelab]
-      src_ip: 10.30.0.101
+    - src: [management, clients, vpn]
       dest: incus
       dest_ip: 10.20.0.11
-      proto: tcp
-      dest_port: 8443
-      reason: Swarm-01 Alloy access to Incus
-
-    - src: [homelab]
-      src_ip: 10.30.0.102
-      dest: incus
-      dest_ip: 10.20.0.11
-      proto: tcp
-      dest_port: 8443
-      reason: Swarm-02 Alloy access to Incus
-
-    - src: [homelab]
-      src_ip: 10.30.0.103
-      dest: incus
-      dest_ip: 10.20.0.11
-      proto: tcp
-      dest_port: 8443
-      reason: Swarm-03 Alloy access to Incus
-
-    - src: [incus]
-      src_ip: 10.20.0.11
-      dest: homelab
-      dest_ip: 10.30.0.100
       proto: tcp
       dest_port: 443
-      reason: Incus-hosted backup access to Loki through internal Traefik HTTPS
+      reason: Private apps through Incus Traefik
 
   wan:
     - src: [wan]
@@ -345,14 +226,14 @@ wireless:
       device: radio1
       suffix: "5"
       secret_key: 5g
-      network: management
+      network: clients
       isolate: false
 
 observability:
   metrics:
     port: 9101
   logging:
-    host: 10.30.0.100
+    host: 10.20.0.11
     port: 1514
 
 dropbear:

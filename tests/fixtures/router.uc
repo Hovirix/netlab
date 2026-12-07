@@ -27,14 +27,14 @@ const networks = { interface: [
 		'ipv4-address': [{ address: '192.0.2.1', mask: 32 }] },
 	{ interface: 'wan6', up: false, uptime: 99, proto: 'dhcpv6',
 		'ipv6-address': [{ address: '2001:db8::1', mask: 64 }] },
-	{ interface: 'vlan30', up: true, device: 'br-lan.30', l3_device: 'br-lan.30' },
+	{ interface: 'vlan60', up: true, device: 'br-lan.60', l3_device: 'br-lan.60' },
 ] };
 const radios = { radio0: { up: true, config: { channel: 'auto', htmode: 'HE40' },
 	interfaces: [{ ifname: 'phy0-ap0' }] }, radio1: { up: false } };
 global.runtime = { 'phy0-ap0': { wiphy_freq: 2412, channel_width: 1, center_freq1: 2412 } };
-const leases = sprintf('%d AA:BB:CC:DD:EE:01 10.30.0.101 host *\n', time() + 3600) +
-	'0 aa:bb:cc:dd:ee:02 10.30.0.102 * *\n' +
-	'1 aa:bb:cc:dd:ee:03 10.30.0.103 expired *\n' +
+const leases = sprintf('%d AA:BB:CC:DD:EE:01 10.60.0.101 host *\n', time() + 3600) +
+	'0 aa:bb:cc:dd:ee:02 10.60.0.102 * *\n' +
+	'1 aa:bb:cc:dd:ee:03 10.60.0.103 expired *\n' +
 	'duid 00:01:02\nmalformed\n0 123 2001:db8::2 host *\n';
 assert(run(networks, radios, leases));
 assert(metrics.openwrt_network_up[1].value == 0);
@@ -43,7 +43,7 @@ assert(metrics.openwrt_network_uptime_seconds[1].value == 0);
 assert(metrics.openwrt_network_info[0].labels.protocol == 'map');
 assert(metrics.openwrt_network_info[0].labels.l3_device == 'map-wan');
 assert(length(metrics.openwrt_network_device_info) == 3);
-assert(metrics.openwrt_network_device_info[2].labels.name == 'Homelab');
+assert(metrics.openwrt_network_device_info[2].labels.name == 'Clients');
 assert(length(metrics.openwrt_network_address_info) == 1);
 assert(metrics.openwrt_network_address_info[0].labels.prefix_length == '32');
 assert(metrics.openwrt_dhcp_active_leases[0].value == 2);
