@@ -33,10 +33,20 @@ download_archive() {
   curl \
     --fail \
     --location \
-    --retry 3 \
-    --retry-all-errors \
+    --connect-timeout 10 \
+    --max-time 90 \
+    --retry 1 \
+    --retry-max-time 95 \
     "$base_url/$archive" \
     --output "$archive_path.tmp"
+
+  local actual_hash
+  actual_hash="$(nix hash file "$archive_path.tmp")"
+  if [ "$actual_hash" != "$expected_hash" ]; then
+    printf 'Error: ImageBuilder hash mismatch\nExpected: %s\nActual:   %s\n' \
+      "$expected_hash" "$actual_hash" >&2
+    return 1
+  fi
 
   mv "$archive_path.tmp" "$archive_path"
 }
@@ -71,25 +81,23 @@ verify_overlay() {
   done
 }
 
-if [ ! -d "$overlay_dir" ]; then
+if [ "${1:-}" != --download-only ] && [ ! -d "$overlay_dir" ]; then
   printf 'Error: rendered overlay not found: %s\n' "$overlay_dir" >&2
   exit 1
 fi
 
 mkdir -p "$downloads_dir"
 
-if ! verify_archive; then
+if verify_archive; then
+  printf 'Using verified ImageBuilder archive: %s\n' "$archive_path"
+else
   rm -f "$archive_path"
+  printf 'Downloading ImageBuilder archive: %s/%s\n' "$base_url" "$archive"
   download_archive
+fi
 
-  if ! verify_archive; then
-    actual_hash="$(nix hash file "$archive_path")"
-
-    printf 'Error: ImageBuilder hash mismatch\n' >&2
-    printf 'Expected: %s\n' "$expected_hash" >&2
-    printf 'Actual:   %s\n' "$actual_hash" >&2
-    exit 1
-  fi
+if [ "${1:-}" = --download-only ]; then
+  exit 0
 fi
 
 rm -rf "$imagebuilder_dir"

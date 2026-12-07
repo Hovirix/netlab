@@ -30,5 +30,29 @@ jobs:
       - name: Check formatting
         run: nix develop --command treefmt --fail-on-change
 
+      - name: Read ImageBuilder hash
+        id: imagebuilder
+        run: |
+          hash="$(nix develop --command yq -er '.build.imagebuilder_hash' config/router.yaml)"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore ImageBuilder archive
+        id: imagebuilder-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/downloads
+          key: openwrt-imagebuilder-${{ steps.imagebuilder.outputs.hash }}
+
+      - name: Download and verify ImageBuilder
+        timeout-minutes: 4
+        run: nix develop --command task imagebuilder
+
+      - name: Save verified ImageBuilder archive
+        if: steps.imagebuilder-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/downloads
+          key: ${{ steps.imagebuilder-cache.outputs.cache-primary-key }}
+
       - name: Build synthetic image
         run: nix develop --command task build

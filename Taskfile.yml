@@ -42,6 +42,10 @@ tasks:
       - cmd: ./scripts/build.sh
         timeout: 45m
 
+  imagebuilder:
+    desc: Download and verify the OpenWrt ImageBuilder archive
+    cmd: ./scripts/build.sh --download-only
+
   deploy:
     desc: Deploy firmware to router
     prompt: Flash router with sysupgrade -n?
