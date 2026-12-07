@@ -19,7 +19,7 @@ expected_hash="$(gomplate --datasource "$config_datasource" --in '{{ (ds "config
 
 imagebuilder="openwrt-imagebuilder-$openwrt_version-$target-$subtarget.Linux-x86_64"
 archive="$imagebuilder.tar.zst"
-base_url="https://downloads.openwrt.org/releases/$openwrt_version/targets/$target/$subtarget"
+archive_url="releases/$openwrt_version/targets/$target/$subtarget/$archive"
 archive_path="$downloads_dir/$archive"
 
 artifact_name="openwrt-$openwrt_version-$target-$subtarget-$profile-squashfs-sysupgrade.bin"
@@ -27,16 +27,34 @@ artifact_path="$imagebuilder_dir/bin/targets/$target/$subtarget/$artifact_name"
 
 trap 'rm -f "$archive_path.tmp" "$BUILD_DIR/.rootfs" "$BUILD_DIR/.rootfs-list"' EXIT
 
-download_archive() {
-  rm -f "$archive_path.tmp"
-
+fetch_archive() {
+  printf 'Downloading ImageBuilder archive: %s\n' "$1"
   curl \
     --fail \
     --location \
-    --retry 3 \
-    --retry-all-errors \
-    "$base_url/$archive" \
+    --silent \
+    --show-error \
+    --connect-timeout 10 \
+    --max-time 90 \
+    "$1" \
     --output "$archive_path.tmp"
+}
+
+download_archive() {
+  rm -f "$archive_path.tmp"
+  if ! fetch_archive "https://downloads.openwrt.org/$archive_url"; then
+    printf 'OpenWrt download failed; trying the USTC mirror.\n' >&2
+    rm -f "$archive_path.tmp"
+    fetch_archive "https://mirrors.ustc.edu.cn/openwrt/$archive_url"
+  fi
+
+  local actual_hash
+  actual_hash="$(nix hash file "$archive_path.tmp")"
+  if [ "$actual_hash" != "$expected_hash" ]; then
+    printf 'Error: ImageBuilder hash mismatch\nExpected: %s\nActual:   %s\n' \
+      "$expected_hash" "$actual_hash" >&2
+    return 1
+  fi
 
   mv "$archive_path.tmp" "$archive_path"
 }
@@ -71,25 +89,22 @@ verify_overlay() {
   done
 }
 
-if [ ! -d "$overlay_dir" ]; then
+if [ "${1:-}" != --download-only ] && [ ! -d "$overlay_dir" ]; then
   printf 'Error: rendered overlay not found: %s\n' "$overlay_dir" >&2
   exit 1
 fi
 
 mkdir -p "$downloads_dir"
 
-if ! verify_archive; then
+if verify_archive; then
+  printf 'Using verified ImageBuilder archive: %s\n' "$archive_path"
+else
   rm -f "$archive_path"
   download_archive
+fi
 
-  if ! verify_archive; then
-    actual_hash="$(nix hash file "$archive_path")"
-
-    printf 'Error: ImageBuilder hash mismatch\n' >&2
-    printf 'Expected: %s\n' "$expected_hash" >&2
-    printf 'Actual:   %s\n' "$actual_hash" >&2
-    exit 1
-  fi
+if [ "${1:-}" = --download-only ]; then
+  exit 0
 fi
 
 rm -rf "$imagebuilder_dir"
