@@ -19,7 +19,7 @@ expected_hash="$(gomplate --datasource "$config_datasource" --in '{{ (ds "config
 
 imagebuilder="openwrt-imagebuilder-$openwrt_version-$target-$subtarget.Linux-x86_64"
 archive="$imagebuilder.tar.zst"
-base_url="https://downloads.openwrt.org/releases/$openwrt_version/targets/$target/$subtarget"
+archive_url="releases/$openwrt_version/targets/$target/$subtarget/$archive"
 archive_path="$downloads_dir/$archive"
 
 artifact_name="openwrt-$openwrt_version-$target-$subtarget-$profile-squashfs-sysupgrade.bin"
@@ -27,18 +27,26 @@ artifact_path="$imagebuilder_dir/bin/targets/$target/$subtarget/$artifact_name"
 
 trap 'rm -f "$archive_path.tmp" "$BUILD_DIR/.rootfs" "$BUILD_DIR/.rootfs-list"' EXIT
 
-download_archive() {
-  rm -f "$archive_path.tmp"
-
+fetch_archive() {
+  printf 'Downloading ImageBuilder archive: %s\n' "$1"
   curl \
     --fail \
     --location \
+    --silent \
+    --show-error \
     --connect-timeout 10 \
     --max-time 90 \
-    --retry 1 \
-    --retry-max-time 95 \
-    "$base_url/$archive" \
+    "$1" \
     --output "$archive_path.tmp"
+}
+
+download_archive() {
+  rm -f "$archive_path.tmp"
+  if ! fetch_archive "https://downloads.openwrt.org/$archive_url"; then
+    printf 'OpenWrt download failed; trying the USTC mirror.\n' >&2
+    rm -f "$archive_path.tmp"
+    fetch_archive "https://mirrors.ustc.edu.cn/openwrt/$archive_url"
+  fi
 
   local actual_hash
   actual_hash="$(nix hash file "$archive_path.tmp")"
@@ -92,7 +100,6 @@ if verify_archive; then
   printf 'Using verified ImageBuilder archive: %s\n' "$archive_path"
 else
   rm -f "$archive_path"
-  printf 'Downloading ImageBuilder archive: %s/%s\n' "$base_url" "$archive"
   download_archive
 fi
 
