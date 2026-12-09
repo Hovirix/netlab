@@ -1,9 +1,8 @@
-{{- $config := ds "config" -}}
 {{- $secrets := ds "secrets" -}}
 {{- $user := $secrets.adguardhome.user -}}
 
 http:
-  address: 10.10.0.1:3000
+  address: 0.0.0.0:3000
 
 users:
   - name: "{{ index $user "name" }}"
@@ -32,13 +31,7 @@ filtering:
   protection_enabled: true
   filtering_enabled: true
   blocking_mode: refused
-  rewrites_enabled: true
-  rewrites:
-{{- range $rewrite := $config.dns.rewrites }}
-    - domain: "{{ $rewrite.domain }}"
-      answer: "{{ $rewrite.answer }}"
-      enabled: true
-{{- end }}
+  rewrites_enabled: false
 
 querylog:
   enabled: true

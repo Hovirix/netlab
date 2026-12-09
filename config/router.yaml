@@ -15,8 +15,7 @@ build:
     - prometheus-node-exporter-ucode-openwrt
     - prometheus-node-exporter-ucode-snmp6
     - prometheus-node-exporter-ucode-wifi
-    - prometheus-node-exporter-ucode-wireguard
-    - wireguard-tools
+    - tailscale
 
 deploy:
   host: 10.10.0.1
@@ -73,11 +72,6 @@ network:
       - "127.0.0.1"
       - "::1"
 
-  vpn:
-    name: vpn
-    listen_port: 51820
-    address: 10.255.0.1/24
-
 # DHCP and DNS
 dhcp:
   dnsmasq:
@@ -91,13 +85,6 @@ dhcp:
     dhcpv4: server
 
   static_leases: []
-
-dns:
-  rewrites:
-    - domain: incus.home.hovirix.dev
-      answer: 10.20.0.11
-    - domain: "*.hovirix.dev"
-      answer: 10.20.0.11
 
 # Firewall policy
 firewall:
@@ -114,51 +101,27 @@ firewall:
       dest_port: 9101
       reason: OpenWrt metrics from native Alloy via Incus NAT
 
-    - src: [wan]
-      proto: udp
-      dest_port: 51820
-      reason: WireGuard listener
-
-    - src: [management, vpn]
+    - src: [management, tailscale]
       proto: tcp
       dest_port: 443
       reason: Router HTTPS for local and remote administration
 
-    - src: [management, vpn]
+    - src: [management]
+      dest_ip: 10.10.0.1
       proto: tcp
       dest_port: 3000
-      reason: AdGuardHome UI for local and remote administration
+      reason: AdGuardHome UI on the management address
 
-    - src: [management, vpn]
+    - src: [tailscale]
+      proto: tcp
+      dest_port: 3000
+      family: ipv4
+      reason: AdGuardHome UI over Tailscale
+
+    - src: [management, tailscale]
       proto: tcp
       dest_port: 22
       reason: Router SSH for local and remote administration
-
-    - src: [vpn]
-      proto: tcp
-      dest_port: 53
-      reason: Remote DNS TCP
-
-    - src: [vpn]
-      proto: udp
-      dest_port: 53
-      reason: Remote DNS UDP
-
-  management:
-    - src: [management, vpn]
-      dest: incus
-      dest_ip: 10.20.0.11
-      proto: tcp
-      dest_port: 8443
-      reason: Incus API and UI administration
-
-  inter_vlan:
-    - src: [management, clients, vpn]
-      dest: incus
-      dest_ip: 10.20.0.11
-      proto: tcp
-      dest_port: 443
-      reason: Private apps through Incus Traefik
 
   wan:
     - src: [wan]

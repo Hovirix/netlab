@@ -2,8 +2,6 @@
 {{- $secrets := ds "secrets" -}}
 {{- $network := $secrets.network -}}
 {{- $map := index $network "map-e" -}}
-{{- $wireguard := index $network "wireguard" -}}
-{{- $wgServer := index $wireguard "server" -}}
 config interface 'loopback'
 	option device 'lo'
 	option proto 'static'
@@ -72,18 +70,3 @@ config interface 'wan'
 	option ip6prefix '{{ index $map "ip6prefix" }}'
 	option ip6prefixlen '{{ index $map "ip6prefixlen" }}'
 	option tunlink 'wan6'
-
-config interface '{{ $config.network.vpn.name }}'
-	option proto 'wireguard'
-	option private_key '{{ index $wgServer "private_key" }}'
-	option listen_port '{{ $config.network.vpn.listen_port }}'
-	list addresses '{{ $config.network.vpn.address }}'
-
-{{- range $peer := index $wireguard "peers" }}
-config wireguard_vpn
-	option description '{{ index $peer "description" }}'
-	option public_key '{{ index $peer "public_key" }}'
-	option preshared_key '{{ index $peer "preshared_key" }}'
-	list allowed_ips '{{ index $peer "allowed_ip" }}'
-
-{{- end }}

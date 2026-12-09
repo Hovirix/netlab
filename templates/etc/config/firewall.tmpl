@@ -28,11 +28,11 @@ config zone
 
 {{- end }}
 config zone
-	option name 'vpn'
+	option name 'tailscale'
 	option input 'DROP'
 	option output 'ACCEPT'
 	option forward 'REJECT'
-	list network 'vpn'
+	list device 'tailscale0'
 
 {{- range $key, $vlan := $config.vlans }}
 {{- if $vlan.internet_access }}
@@ -42,17 +42,8 @@ config forwarding
 
 {{- end }}
 {{- end }}
-config forwarding
-	option src 'vpn'
-	option dest 'wan'
 
 {{- range $rule := $fw.router }}
-{{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
-{{- end }}
-{{- range $rule := $fw.management }}
-{{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
-{{- end }}
-{{- range $rule := $fw.inter_vlan }}
 {{ template "rules" (dict "rule" $rule "vlans" $config.vlans) }}
 {{- end }}
 {{- range $rule := $fw.wan }}
