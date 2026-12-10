@@ -57,7 +57,7 @@ flowchart LR
 | Router | [OpenWrt](https://openwrt.org/) | Network control plane |
 | Segmentation | VLANs | Network isolation |
 | Firewall | OpenWrt Firewall | Routing policy and access control |
-| VPN | [WireGuard](https://www.wireguard.com/) | Remote access |
+| Remote administration | [Tailscale](https://tailscale.com/) | Router and AdGuard Home access |
 | DNS | [AdGuard Home](https://adguard.com/adguard-home/overview.html) | DNS and filtering |
 | DHCP | [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html) | Address allocation |
 | Wireless | OpenWrt | Wi-Fi networks |
@@ -113,6 +113,16 @@ CI builds the image with `tests/fixtures/secrets.yaml` instead of SOPS secrets. 
 
 Rendering, validation, firmware generation, deployment, and recovery are automated to keep changes and incident recovery fast and repeatable. AI agent context and domain-specific skills provide queryable knowledge to inspect network policy, diagnose incidents, and guide the appropriate recovery workflow.
 
+### Tailscale first boot
+
+1. In your tailnet, create a router tag (for example `tag:openwrt`). Grant only your admins TCP ports `22`, `443`, and `3000` to that tag. Remove any broader grants that apply to it.
+1. Generate a short-lived, non-ephemeral Tailscale auth key with that tag. If device approval is enabled, generate a pre-approved key. Run `sops edit config/secrets.sops.yaml` and save it as `tailscale.auth_key`. A production build requires this key.
+1. Build and flash from wired management VLAN 10 with `task deploy`, or flash the image built with `task build`. On boot, `tailscale-enroll` uses the embedded key and retries if the network is unavailable. No login or command on the router is required.
+
+Find the router's Tailscale IPv4 address in the tailnet Machines page and use port `3000` for AdGuard Home. Ordinary reboots keep the router enrolled. Each clean flash creates a new tailnet device and needs a valid key; use a fresh single-use key for each image, or a reusable key if you need to flash the same image more than once.
+
+The auth key is readable from the firmware image even after the service removes it from the router's live filesystem. Keep production firmware and build artifacts private.
+
 ### Router filesystem metrics
 
 The existing ucode exporter exposes `node_filesystem_size_bytes`, `node_filesystem_avail_bytes`, and `node_filesystem_readonly` for `/overlay` only. On the GL-MT6000 this is the writable F2FS filesystem on `/dev/loop0`; `/` is a duplicate overlay view, `/rom` is firmware, and `/tmp` and `/dev` are RAM.
@@ -124,9 +134,9 @@ After an approved deployment, compare size and available bytes against `df -k /o
 ## Security
 
 - Router input and inter-network forwarding follow a default-deny model.
-- VLANs define explicit network security boundaries.
+- VLANs have internet access and local DNS but cannot forward traffic to each other. Use Tailscale on the destination devices for service access.
 - Firewall access is declared with explicit source, destination, protocol, and port rules.
-- Remote administration uses WireGuard with explicitly granted access.
+- The router's tailnet access is limited to SSH, HTTPS, and the AdGuard Home UI. It offers no tailnet DNS, subnet routes, or exit node.
 - SSH password authentication is disabled.
 - Secrets remain encrypted with SOPS in Git.
 - CI operates without runtime secrets.

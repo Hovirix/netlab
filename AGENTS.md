@@ -17,11 +17,11 @@ Configuration and templates are the sources of truth. Never edit generated files
 ## Security
 
 - Preserve default-deny firewall policies and network segmentation.
-- Allow only explicitly authorized traffic between VLANs.
-- Preserve management access through VLAN 10 and WireGuard.
+- Keep inter-VLAN forwarding blocked.
+- Preserve management access through VLAN 10 and Tailscale. The router is not a Tailscale subnet router or exit node.
 - Keep the Iliad DHCPv6, MAP-E, and IPv6 default-route configuration functional.
 - Never deploy firmware without explicit approval.
-- Treat deployment as destructive: `sysupgrade -n` resets existing router configuration.
+- Treat deployment as destructive: `sysupgrade -n` resets existing router configuration. The router enrolls in Tailscale on first boot using the pre-auth key rendered from SOPS. Treat production firmware as sensitive.
 
 ## Conventions
 

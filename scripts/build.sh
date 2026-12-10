@@ -78,8 +78,12 @@ verify_overlay() {
     etc/config/prometheus-node-exporter-ucode \
     etc/dropbear/authorized_keys \
     etc/adguardhome/adguardhome.yaml \
+    etc/init.d/tailscale-enroll \
+    etc/rc.d/S81tailscale-enroll \
+    etc/tailscale/auth.key \
     etc/uci-defaults/98-observability \
     etc/uci-defaults/99-service \
+    usr/libexec/tailscale-enroll \
     usr/share/ucode/node-exporter/lib/router.uc \
     usr/share/ucode/node-exporter/lib/filesystem.uc; do
 

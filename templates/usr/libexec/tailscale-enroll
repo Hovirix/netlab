@@ -1,0 +1,18 @@
+#!/bin/sh
+
+key_file=/etc/tailscale/auth.key
+
+while [ -s "$key_file" ]; do
+  state="$(tailscale status --json --peers=false 2>/dev/null | jsonfilter -e '@.BackendState')"
+  if [ "$state" = Running ] || tailscale up \
+    --auth-key="file:$key_file" \
+    --timeout=60s \
+    --netfilter-mode=off \
+    --accept-dns=false \
+    --accept-routes=false; then
+    rm -f "$key_file"
+    exit $?
+  fi
+
+  sleep 30
+done
