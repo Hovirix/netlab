@@ -46,6 +46,7 @@ config device
 
 config interface 'wan6'
 	option proto 'dhcpv6'
+	option auto '1'
 	option device '{{ $config.network.wan6.device }}.{{ index $map "vlan_id" }}'
 	option reqaddress 'try'
 	option reqprefix 'auto'
@@ -64,9 +65,17 @@ config route6
 
 config interface 'wan'
 	option proto 'map'
+	option auto '0'
 	option maptype '{{ $config.network.wan.map_type }}'
-	option peeraddr '{{ index $map "peeraddr" }}'
-	option ipaddr '{{ index $map "ipaddr" }}'
-	option ip6prefix '{{ index $map "ip6prefix" }}'
-	option ip6prefixlen '{{ index $map "ip6prefixlen" }}'
+	option rule 'type={{ $config.network.wan.map_type }},ipv6prefix={{ index $map "ip6prefix" }},prefix6len={{ index $map "ip6prefixlen" }},ipv4prefix={{ index $map "ipaddr" }},prefix4len=32,br={{ index $map "peeraddr" }}'
 	option tunlink 'wan6'
+
+config interface 'wan_travel'
+	option proto 'dhcp'
+	option device '{{ $config.network.wan6.device }}'
+	option auto '0'
+	option iface6rd '0'
+	option peerdns '0'
+{{- range $dns := $config.network.wan6.dns }}
+	list dns '{{ $dns }}'
+{{- end }}

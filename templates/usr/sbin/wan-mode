@@ -1,0 +1,117 @@
+#!/bin/sh
+# shellcheck shell=ash
+
+set -e
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+read_mode() {
+  local wan wan6 travel
+  wan=$(uci "$@" -q get network.wan.auto) || return 1
+  wan6=$(uci "$@" -q get network.wan6.auto) || return 1
+  travel=$(uci "$@" -q get network.wan_travel.auto) || return 1
+
+  case "$wan:$wan6:$travel" in
+  0:1:0) printf 'home\n' ;;
+  0:0:1) printf 'travel\n' ;;
+  *) return 1 ;;
+  esac
+}
+
+start_map_if_ready() {
+  local status rule
+  status=$(ubus call network.interface.wan status) || fail 'Could not read MAP-E interface status.'
+  if [ "$(jsonfilter -s "$status" -e '@.up')" = true ] ||
+    [ "$(jsonfilter -s "$status" -e '@.pending')" = true ]; then
+    return 0
+  fi
+
+  rule=$(uci -q get network.wan.rule) || fail 'Missing MAP-E rule.'
+  # OpenWrt's MAP-E setup can block its own restart without a matching prefix.
+  if mapcalc wan6 "$rule" >/dev/null 2>&1; then
+    ubus call network.interface.wan up || fail "Could not start MAP-E; retry 'wan-mode home'."
+  fi
+}
+
+show_status() {
+  local mode interface status state
+  mode=$(read_mode) || mode=unknown
+  printf 'Saved mode: %s\n' "$mode"
+  for interface in wan6 wan wan_travel; do
+    status=$(ubus call "network.interface.$interface" status) || return 1
+    state=down
+    if [ "$(jsonfilter -s "$status" -e '@.up')" = true ]; then
+      state=up
+    elif [ "$(jsonfilter -s "$status" -e '@.pending')" = true ]; then
+      state=pending
+    fi
+    printf '%s: %s\n' "$interface" "$state"
+  done
+  [ "$mode" != unknown ]
+}
+
+[ "$#" -eq 1 ] || fail 'Usage: wan-mode {home|travel|status}'
+mode=$1
+case "$mode" in
+home)
+  home=1 travel=0 outgoing='wan_travel' incoming='wan6'
+  ;;
+travel)
+  home=0 travel=1 outgoing='wan wan6' incoming='wan_travel'
+  ;;
+status|start-map) ;;
+*) fail 'Usage: wan-mode {home|travel|status}' ;;
+esac
+
+exec 9>/var/run/wan-mode.lock
+flock -x 9
+
+case "$mode" in
+status)
+  show_status
+  exit
+  ;;
+start-map)
+  if [ "$(read_mode)" = home ]; then
+    start_map_if_ready
+  fi
+  exit
+  ;;
+esac
+
+changes=$(uci changes network) || fail 'Could not read pending network changes.'
+[ -z "$changes" ] || fail 'Commit or revert pending UCI network changes before switching WAN mode.'
+for interface in wan6 wan wan_travel; do
+  [ "$(uci -q get "network.$interface")" = interface ] || fail "Missing UCI network interface: $interface"
+done
+
+if [ "$(read_mode)" != "$mode" ]; then
+  staging=$(mktemp -d)
+  trap 'rm -f "$staging/network"; rmdir "$staging"' EXIT
+  uci -t "$staging" batch <<EOF
+set network.wan.auto=0
+set network.wan6.auto=$home
+set network.wan_travel.auto=$travel
+EOF
+  # UCI batch can exit successfully even if an individual command failed.
+  [ "$(read_mode -t "$staging")" = "$mode" ] || fail "Could not stage $mode mode."
+  uci -t "$staging" commit network || fail "Could not save $mode mode."
+  [ "$(read_mode)" = "$mode" ] || fail "Could not verify saved $mode mode."
+fi
+
+for interface in $outgoing; do
+  ubus call "network.interface.$interface" down || fail "Could not stop $interface; retry 'wan-mode $mode'."
+done
+ubus call network reload || fail "Saved $mode mode but could not reload netifd; retry 'wan-mode $mode'."
+for interface in $incoming; do
+  ubus call "network.interface.$interface" up || fail "Could not start $interface; retry 'wan-mode $mode'."
+done
+
+if [ "$mode" = home ]; then
+  start_map_if_ready
+fi
+
+show_status
