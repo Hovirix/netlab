@@ -1,11 +1,10 @@
 # Firmware and deployment
 build:
-  openwrt_version: 25.12.6
+  openwrt_version: 25.12.7
   target: mediatek
   subtarget: filogic
   profile: glinet_gl-mt6000
-  imagebuilder_hash: sha256-jODaHi+z0EVOvrHj31cF8hReCf/m8A1Qd8GDaXGdr4M=
-
+  imagebuilder_hash: sha256-uFjYwNfZ3ODdNsRi3lyGY3KTSN87Hp+2T+ds5L2n1jI=
   packages:
     - adguardhome
     - etherwake
@@ -16,12 +15,10 @@ build:
     - prometheus-node-exporter-ucode-snmp6
     - prometheus-node-exporter-ucode-wifi
     - tailscale
-
 deploy:
   host: 10.10.0.1
   user: root
   port: 22
-
 # Network topology
 vlans:
   management:
@@ -32,7 +29,6 @@ vlans:
       untagged: [lan2]
     dhcp: true
     internet_access: true
-
   incus:
     id: 20
     gateway: 10.20.0.1
@@ -41,7 +37,6 @@ vlans:
       tagged: [lan1]
     dhcp: false
     internet_access: true
-
   clients:
     id: 60
     gateway: 10.60.0.1
@@ -50,49 +45,40 @@ vlans:
       untagged: [lan3, lan4, lan5]
     dhcp: true
     internet_access: true
-
 switch:
   bridge: br-lan
-
   ports:
     - lan1
     - lan2
     - lan3
     - lan4
     - lan5
-
 network:
   wan:
     map_type: map-e
-
   wan6:
     device: eth1
     client_id: "000300019483C4B743C5"
     dns:
       - "127.0.0.1"
       - "::1"
-
 # DHCP and DNS
 dhcp:
   dnsmasq:
     name: main
     port: 0
-
   pool:
     start: 100
     limit: 150
     leasetime: 12h
     dhcpv4: server
-
   static_leases: []
-
 # Firewall policy
 firewall:
   defaults:
     input: REJECT
     output: ACCEPT
     forward: REJECT
-
   router:
     - src: [incus]
       src_ip: 10.20.0.11
@@ -100,29 +86,24 @@ firewall:
       proto: tcp
       dest_port: 9101
       reason: OpenWrt metrics from native Alloy via Incus NAT
-
     - src: [management, tailscale]
       proto: tcp
       dest_port: 443
       reason: Router HTTPS for local and remote administration
-
     - src: [management]
       dest_ip: 10.10.0.1
       proto: tcp
       dest_port: 3000
       reason: AdGuardHome UI on the management address
-
     - src: [tailscale]
       proto: tcp
       dest_port: 3000
       family: ipv4
       reason: AdGuardHome UI over Tailscale
-
     - src: [management, tailscale]
       proto: tcp
       dest_port: 22
       reason: Router SSH for local and remote administration
-
   wan:
     - src: [wan]
       proto: udp
@@ -130,14 +111,12 @@ firewall:
       dest_port: 68
       family: ipv4
       reason: Travel DHCPv4 client replies
-
     - src: [wan]
       proto: udp
       src_port: 547
       dest_port: 546
       family: ipv6
       reason: DHCPv6 client replies
-
     - src: [wan]
       proto: icmp
       family: ipv6
@@ -155,7 +134,6 @@ firewall:
         - router-advertisement
         - neighbour-advertisement
       reason: Required IPv6 control traffic to router
-
     - src: [wan]
       dest: "*"
       proto: icmp
@@ -170,7 +148,6 @@ firewall:
         - bad-header
         - unknown-header-type
       reason: Required forwarded IPv6 ICMP
-
 # Wi-Fi and router services
 wireless:
   radios:
@@ -178,12 +155,10 @@ wireless:
       path: platform/soc/18000000.wifi
       band: 2g
       htmode: HE40
-
     - name: radio1
       path: platform/soc/18000000.wifi+1
       band: 5g
       htmode: HE160
-
   interfaces:
     - name: wifinet0
       device: radio0
@@ -191,21 +166,18 @@ wireless:
       secret_key: 2g
       network: clients
       isolate: true
-
     - name: wifinet1
       device: radio1
       suffix: "5"
       secret_key: 5g
       network: clients
       isolate: false
-
 observability:
   metrics:
     port: 9101
   logging:
     host: 10.20.0.11
     port: 1514
-
 dropbear:
   name: main
   password_auth: "off"
@@ -214,12 +186,10 @@ dropbear:
   authorized_keys:
     - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBjCf1PpvoMshFkoyjFOYUJ6/pLexwEFqr29COJawkoB old_key
     - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPTAawDXqCZS9g+Q+2/L8chJ5gD97WLaKKi6DG4nccuA openpgp:0x3602CA24
-
 services:
   enable:
     - adguardhome
     - irqbalance
     - prometheus-node-exporter-ucode
-
   disable:
     - odhcpd
