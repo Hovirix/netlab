@@ -113,6 +113,18 @@ CI builds the image with `tests/fixtures/secrets.yaml` instead of SOPS secrets. 
 
 Rendering, validation, firmware generation, deployment, and recovery are automated to keep changes and incident recovery fast and repeatable. AI agent context and domain-specific skills provide queryable knowledge to inspect network policy, diagnose incidents, and guide the appropriate recovery workflow.
 
+### WAN travel mode
+
+Run these commands on the router over SSH from management VLAN 10. Switching uplinks can interrupt Tailscale.
+
+```sh
+wan-mode travel   # Use untagged IPv4 DHCP on the WAN port
+wan-mode home     # Restore Iliad DHCPv6 and MAP-E
+wan-mode status   # Show the saved mode and live interface states
+```
+
+Home is the fresh-install default. The selected mode survives reboot, and you can select either mode before connecting the upstream Ethernet cable. In home mode, MAP-E starts once DHCPv6 provides a matching delegated prefix.
+
 ### Tailscale first boot
 
 1. In your tailnet, create a router tag (for example `tag:openwrt`). Grant only your admins TCP ports `22`, `443`, and `3000` to that tag. Remove any broader grants that apply to it.

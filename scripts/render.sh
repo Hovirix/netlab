@@ -19,3 +19,4 @@ chmod 600 "$key_file"
 
 chmod 700 "$OVERLAY_DIR/etc/uci-defaults/98-observability" "$OVERLAY_DIR/etc/uci-defaults/99-service"
 chmod 755 "$OVERLAY_DIR/etc/init.d/tailscale-enroll" "$OVERLAY_DIR/usr/libexec/tailscale-enroll"
+chmod 755 "$OVERLAY_DIR/usr/sbin/wan-mode"
